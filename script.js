@@ -20,7 +20,7 @@ sections.forEach((section) => observer.observe(section));
 
 const revealTargets = [
   ...document.querySelectorAll(
-    ".section-panel, .position-grid article, .timeline article, .work-card, .detail-card, .education-emblem, .contact-card"
+    ".section-panel, .position-grid article, .timeline article, .work-piece, .detail-card, .education-emblem, .contact-card"
   ),
 ];
 
@@ -44,6 +44,41 @@ if (reduceMotion) {
   );
 
   revealTargets.forEach((target) => revealObserver.observe(target));
+}
+
+const scrollVideos = [...document.querySelectorAll("[data-scroll-video]")];
+
+if (!reduceMotion && "IntersectionObserver" in window) {
+  const videoObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const video = entry.target;
+        const shouldPlay = entry.isIntersecting && entry.intersectionRatio >= 0.35;
+        video.dataset.inView = shouldPlay ? "true" : "false";
+
+        if (shouldPlay && !document.hidden) {
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      });
+    },
+    { threshold: [0, 0.35, 0.7] }
+  );
+
+  scrollVideos.forEach((video) => videoObserver.observe(video));
+
+  document.addEventListener("visibilitychange", () => {
+    scrollVideos.forEach((video) => {
+      if (document.hidden || video.dataset.inView !== "true") {
+        video.pause();
+      } else {
+        video.play().catch(() => {});
+      }
+    });
+  });
+} else {
+  scrollVideos.forEach((video) => video.pause());
 }
 
 if (!reduceMotion) {
@@ -117,6 +152,7 @@ const imageDialog = document.querySelector("#workflow-image-dialog");
 const imageDialogOpeners = [...document.querySelectorAll("[data-image-dialog-open]")];
 const imageDialogClose = document.querySelector("[data-image-dialog-close]");
 const imageDialogViewport = document.querySelector("[data-image-dialog-viewport]");
+const imageDialogImage = imageDialogViewport?.querySelector("img");
 const imageDialogZoomIn = document.querySelector("[data-image-dialog-zoom-in]");
 const imageDialogZoomOut = document.querySelector("[data-image-dialog-zoom-out]");
 const imageDialogZoomLevel = document.querySelector("[data-image-dialog-zoom-level]");
@@ -144,6 +180,11 @@ const closeImageDialog = () => {
 imageDialogOpeners.forEach((opener) => {
   opener.addEventListener("click", () => {
     if (!imageDialog) return;
+    const openerImage = opener.querySelector("img");
+    if (imageDialogImage && openerImage) {
+      imageDialogImage.src = opener.dataset.fullSrc || openerImage.currentSrc || openerImage.src;
+      imageDialogImage.alt = `${openerImage.alt}大图`;
+    }
     imageDialogTrigger = opener;
     imageDialog.hidden = false;
     document.body.classList.add("has-image-dialog");
@@ -188,4 +229,18 @@ imageDialogViewport?.addEventListener("pointercancel", stopImageDialogDrag);
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeImageDialog();
+
+  if (event.key !== "Tab" || !imageDialog || imageDialog.hidden) return;
+  const focusable = [...imageDialog.querySelectorAll("button:not([disabled])")];
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 });
